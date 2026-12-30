@@ -1,0 +1,232 @@
+.nominations-section {
+  direction: rtl;
+  max-width: 850px;
+  margin: 75px auto;
+  padding: 45px;
+  color: #fff;
+  background:
+    radial-gradient(circle at top right, #59377e55, transparent 45%),
+    linear-gradient(145deg, #211432, #130d20);
+  border: 1px solid #7652a1;
+  border-radius: 28px;
+  box-shadow: 0 20px 60px #0005;
+  position: relative;
+  overflow: hidden;
+}
+
+.nominations-section::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 10%;
+  width: 80%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #e6c477, transparent);
+}
+
+.nomination-heading {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.nomination-heading span {
+  display: inline-block;
+  color: #e6c477;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 4px;
+  margin-bottom: 12px;
+}
+
+.nomination-heading h2 {
+  font-size: 38px;
+  margin: 8px 0 14px;
+  background: linear-gradient(90deg, #fff, #e6c477);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.nomination-heading p {
+  color: #c9bdd8;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.nomination-form {
+  max-width: 600px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.nomination-form label {
+  color: #e9d8ff;
+  font-size: 14px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+.nomination-form input,
+.nomination-form select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 17px 18px;
+  border-radius: 13px;
+  border: 1px solid #654987;
+  background: #171022;
+  color: white;
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+  transition: 0.25s;
+}
+
+.nomination-form input:focus,
+.nomination-form select:focus {
+  border-color: #d7b46a;
+  box-shadow: 0 0 0 3px #d7b46a20;
+}
+
+.nomination-form input::placeholder {
+  color: #847692;
+}
+
+.nomination-form button {
+  margin-top: 18px;
+  padding: 17px;
+  border: none;
+  border-radius: 13px;
+  background: linear-gradient(100deg, #a779d5, #7044a6);
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 8px 25px #7044a644;
+  transition: 0.25s;
+}
+
+.nomination-form button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px #8955c966;
+}
+
+.nomination-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.nomination-message {
+  color: #e6c477;
+  text-align: center;
+  line-height: 1.8;
+  margin-top: 15px;
+}
+
+.admin-toggle {
+  display: block;
+  margin: 35px auto 0;
+  padding: 12px 25px;
+  border: 1px solid #7652a1;
+  border-radius: 12px;
+  background: #2b1d3d;
+  color: #d9c4f2;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.admin-toggle:hover {
+  background: #493064;
+  color: white;
+}
+
+.admin-panel {
+  margin-top: 35px;
+  padding-top: 30px;
+  border-top: 1px solid #60447c;
+}
+
+.admin-panel h2 {
+  text-align: center;
+  color: #e6c477;
+  margin-bottom: 25px;
+}
+
+.admin-panel > button {
+  padding: 12px 20px;
+  margin: 5px;
+  border: none;
+  border-radius: 10px;
+  background: #7044a6;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.nomination-item {
+  margin-top: 18px;
+  padding: 22px;
+  background: linear-gradient(135deg, #302044, #21152f);
+  border: 1px solid #634783;
+  border-radius: 16px;
+}
+
+.nomination-item h3 {
+  color: #e6c477;
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.nomination-item p {
+  color: #c9bdd8;
+}
+
+.nomination-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.nomination-actions button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(100deg, #398d68, #246b4d);
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.nomination-actions button:last-child {
+  background: linear-gradient(100deg, #a94e64, #773247);
+}
+
+.nomination-actions button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.15);
+}
+
+@media (max-width: 600px) {
+  .nominations-section {
+    margin: 40px 12px;
+    padding: 25px 18px;
+    border-radius: 20px;
+  }
+
+  .nomination-heading h2 {
+    font-size: 30px;
+  }
+
+  .nomination-heading p {
+    font-size: 13px;
+  }
+
+  .nomination-actions {
+    flex-direction: column;
+  }
+}
