@@ -1,19 +1,27 @@
 import { useState } from "react";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, useLocation } from "react-router-dom";
 
 import Home from "./pages/home";
 import Categories from "./pages/categories";
 import Countdown from "./pages/countdown";
 import Results from "./pages/Results";
+import Admin from "./pages/Admin";
 
 import "./App.css";
 
 function AppContent() {
+  const location = useLocation();
+
   const [visitorName, setVisitorName] = useState(
     localStorage.getItem("4fun_visitor_name") || ""
   );
 
   const [nameInput, setNameInput] = useState("");
+
+  // صفحة الإدارة
+  if (location.pathname === "/admin") {
+    return <Admin />;
+  }
 
   function enterWebsite(e) {
     e.preventDefault();

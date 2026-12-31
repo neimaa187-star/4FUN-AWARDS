@@ -19,6 +19,7 @@ const deadline = new Date("2027-01-01T00:00:00+02:00");
 
 const STORAGE_KEY = "4fun_voted_categories";
 const VOTER_KEY = "4fun_voter_id";
+const CHOICES_KEY = "4fun_vote_choices";
 
 function getVoterId() {
   let voterId = localStorage.getItem(VOTER_KEY);
@@ -40,10 +41,20 @@ function getSavedVotes() {
   }
 }
 
+function getSavedChoices() {
+  try {
+    const saved = localStorage.getItem(CHOICES_KEY);
+    return saved ? JSON.parse(saved) : {};
+  } catch {
+    return {};
+  }
+}
+
 function Categories() {
   const [contestants, setContestants] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(0);
   const [votedCategories, setVotedCategories] = useState(getSavedVotes);
+  const [voteChoices, setVoteChoices] = useState(getSavedChoices);
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState(false);
   const [message, setMessage] = useState("");
@@ -86,7 +97,7 @@ function Categories() {
 
   const alreadyVoted = votedCategories.includes(selectedCategory);
 
-  async function handleVote(id) {
+  async function handleVote(person) {
     if (Date.now() >= deadline.getTime()) {
       setFinished(true);
       setMessage("🔒 انتهى التصويت رسميًا!");
@@ -95,16 +106,29 @@ function Categories() {
 
     if (alreadyVoted || voting) return;
 
+    const voterName = (
+      localStorage.getItem("4fun_visitor_name") || ""
+    ).trim();
+
+    if (voterName.length < 2) {
+      setMessage("تعذّر العثور على اسم الدخول. أعد تسجيل الدخول.");
+      return;
+    }
+
     setVoting(true);
     setMessage("");
 
     try {
       const voterId = getVoterId();
 
-      const { error } = await supabase.rpc("vote_for_contestant", {
-        contestant_id: id,
-        voter_id: voterId,
-      });
+      const { error } = await supabase.rpc(
+        "vote_for_contestant",
+        {
+          contestant_id: person.id,
+          voter_id: voterId,
+          voter_name: voterName,
+        }
+      );
 
       if (error) {
         console.error("Voting error:", error);
@@ -129,42 +153,55 @@ function Categories() {
           );
 
           setVotedCategories(updated);
-
-          setMessage(
-            "🔒 سبق لك التصويت في هذه الفئة! لا يمكنك التصويت مرة أخرى."
-          );
+          setMessage("🔒 سبق لك التصويت في هذه الفئة!");
         } else if (errorText.includes("voting has ended")) {
           setFinished(true);
           setMessage("🔒 انتهى التصويت رسميًا!");
         } else {
           setMessage(
-            `تعذّر تسجيل صوتك. السبب: ${error.message || "خطأ غير معروف"}`
+            `تعذّر تسجيل صوتك: ${error.message || "خطأ غير معروف"}`
           );
         }
 
         return;
       }
 
-      const updated = [
+      const updatedCategories = [
         ...new Set([...getSavedVotes(), selectedCategory]),
       ];
 
+      const updatedChoices = {
+        ...getSavedChoices(),
+        [selectedCategory]: {
+          id: person.id,
+          name: person.name,
+        },
+      };
+
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify(updated)
+        JSON.stringify(updatedCategories)
       );
 
-      setVotedCategories(updated);
+      localStorage.setItem(
+        CHOICES_KEY,
+        JSON.stringify(updatedChoices)
+      );
+
+      setVotedCategories(updatedCategories);
+      setVoteChoices(updatedChoices);
 
       setMessage("✨ تم تسجيل صوتك بنجاح!");
 
     } catch (error) {
-      console.error(error);
+      console.error("Unexpected voting error:", error);
       setMessage("حدث خطأ غير متوقع، حاول مرة أخرى.");
     } finally {
       setVoting(false);
     }
   }
+
+  const myChoice = voteChoices[selectedCategory];
 
   return (
     <main className="categories-page" dir="rtl">
@@ -236,8 +273,18 @@ function Categories() {
         ) : alreadyVoted ? (
           <div className="vote-notice">
             🔒 سبق لك التصويت في هذه الفئة!
-            <br />
-            لا يمكنك التصويت أكثر من مرة في الفئة نفسها.
+
+            {myChoice ? (
+              <>
+                <br />
+                اختيارك كان: <strong>{myChoice.name}</strong> 🏆
+              </>
+            ) : (
+              <>
+                <br />
+                لا يمكن استرجاع اسم اختيارك السابق من هذا الجهاز.
+              </>
+            )}
           </div>
         ) : null}
 
@@ -312,7 +359,7 @@ function Categories() {
                     disabled={
                       alreadyVoted || finished || voting
                     }
-                    onClick={() => handleVote(person.id)}
+                    onClick={() => handleVote(person)}
                   >
                     {finished
                       ? "🔒 انتهى التصويت"
