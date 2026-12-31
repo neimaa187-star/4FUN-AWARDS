@@ -21,6 +21,15 @@ const STORAGE_KEY = "4fun_voted_categories";
 const VOTER_KEY = "4fun_voter_id";
 const CHOICES_KEY = "4fun_vote_choices";
 
+// تنظيف أسماء الفئات قبل المقارنة
+function normalizeCategory(value) {
+  return String(value || "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\u00A0/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 function getVoterId() {
   let voterId = localStorage.getItem(VOTER_KEY);
 
@@ -63,8 +72,11 @@ function Categories() {
     Date.now() >= deadline.getTime()
   );
 
+  // تحميل المرشحين
   useEffect(() => {
     async function fetchContestants() {
+      setLoading(true);
+
       const { data, error } = await supabase
         .from("public_contestants")
         .select("id, name, category, image")
@@ -74,6 +86,7 @@ function Categories() {
         console.error("Loading error:", error);
         setMessage("حدث خطأ أثناء تحميل المرشحين.");
       } else {
+        console.log("Loaded contestants:", data);
         setContestants(data || []);
       }
 
@@ -83,6 +96,7 @@ function Categories() {
     fetchContestants();
   }, []);
 
+  // تحديث حالة انتهاء التصويت
   useEffect(() => {
     const timer = setInterval(() => {
       setFinished(Date.now() >= deadline.getTime());
@@ -91,12 +105,16 @@ function Categories() {
     return () => clearInterval(timer);
   }, []);
 
+  // تصفية المرشحين مع تنظيف اسم الفئة
   const filteredContestants = contestants.filter(
-    (person) => person.category === categories[selectedCategory]
+    (person) =>
+      normalizeCategory(person.category) ===
+      normalizeCategory(categories[selectedCategory])
   );
 
   const alreadyVoted = votedCategories.includes(selectedCategory);
 
+  // تسجيل التصويت
   async function handleVote(person) {
     if (Date.now() >= deadline.getTime()) {
       setFinished(true);
