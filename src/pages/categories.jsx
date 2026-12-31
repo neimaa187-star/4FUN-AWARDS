@@ -17,13 +17,37 @@ const icons = ["💬", "🎮", "🤡", "🙅", "😴", "⭐", "📋", "🤝"];
 
 const deadline = new Date("2027-01-01T00:00:00+02:00");
 
+const STORAGE_KEY = "4fun_voted_categories";
+const VOTER_KEY = "4fun_voter_id";
+
+function getVoterId() {
+  let voterId = localStorage.getItem(VOTER_KEY);
+
+  if (!voterId) {
+    voterId = crypto.randomUUID();
+    localStorage.setItem(VOTER_KEY, voterId);
+  }
+
+  return voterId;
+}
+
+function getSavedVotes() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  } catch {
+    return [];
+  }
+}
+
 function Categories() {
   const [contestants, setContestants] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(0);
-  const [votedCategories, setVotedCategories] = useState([]);
+  const [votedCategories, setVotedCategories] = useState(getSavedVotes);
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState(false);
   const [message, setMessage] = useState("");
+
   const [finished, setFinished] = useState(
     Date.now() >= deadline.getTime()
   );
@@ -36,7 +60,7 @@ function Categories() {
         .order("id", { ascending: true });
 
       if (error) {
-        console.error(error);
+        console.error("Loading error:", error);
         setMessage("حدث خطأ أثناء تحميل المرشحين.");
       } else {
         setContestants(data || []);
@@ -60,30 +84,86 @@ function Categories() {
     (person) => person.category === categories[selectedCategory]
   );
 
+  const alreadyVoted = votedCategories.includes(selectedCategory);
+
   async function handleVote(id) {
-    if (finished) {
-      setMessage("انتهى وقت التصويت.");
+    if (Date.now() >= deadline.getTime()) {
+      setFinished(true);
+      setMessage("🔒 انتهى التصويت رسميًا!");
       return;
     }
 
-    if (votedCategories.includes(selectedCategory) || voting) return;
+    if (alreadyVoted || voting) return;
 
     setVoting(true);
     setMessage("");
 
-    const { error } = await supabase.rpc("vote_for_contestant", {
-      contestant_id: id,
-    });
+    try {
+      const voterId = getVoterId();
 
-    if (error) {
-      console.error(error);
-      setMessage("تعذّر تسجيل صوتك، حاول مرة أخرى.");
-    } else {
-      setVotedCategories((prev) => [...prev, selectedCategory]);
+      const { error } = await supabase.rpc("vote_for_contestant", {
+        contestant_id: id,
+        voter_id: voterId,
+      });
+
+      if (error) {
+        console.error("Voting error:", error);
+
+        const errorText = (
+          `${error.message || ""} ${error.details || ""} ${error.hint || ""}`
+        ).toLowerCase();
+
+        if (
+          errorText.includes("already voted") ||
+          errorText.includes("already") ||
+          errorText.includes("duplicate key") ||
+          errorText.includes("unique constraint")
+        ) {
+          const updated = [
+            ...new Set([...getSavedVotes(), selectedCategory]),
+          ];
+
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(updated)
+          );
+
+          setVotedCategories(updated);
+
+          setMessage(
+            "🔒 سبق لك التصويت في هذه الفئة! لا يمكنك التصويت مرة أخرى."
+          );
+        } else if (errorText.includes("voting has ended")) {
+          setFinished(true);
+          setMessage("🔒 انتهى التصويت رسميًا!");
+        } else {
+          setMessage(
+            `تعذّر تسجيل صوتك. السبب: ${error.message || "خطأ غير معروف"}`
+          );
+        }
+
+        return;
+      }
+
+      const updated = [
+        ...new Set([...getSavedVotes(), selectedCategory]),
+      ];
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(updated)
+      );
+
+      setVotedCategories(updated);
+
       setMessage("✨ تم تسجيل صوتك بنجاح!");
-    }
 
-    setVoting(false);
+    } catch (error) {
+      console.error(error);
+      setMessage("حدث خطأ غير متوقع، حاول مرة أخرى.");
+    } finally {
+      setVoting(false);
+    }
   }
 
   return (
@@ -109,14 +189,19 @@ function Categories() {
               className={`category-tab ${
                 selectedCategory === index ? "active" : ""
               } ${
-                votedCategories.includes(index) ? "category-voted" : ""
+                votedCategories.includes(index)
+                  ? "category-voted"
+                  : ""
               }`}
               onClick={() => {
                 setSelectedCategory(index);
                 setMessage("");
               }}
             >
-              <span className="category-icon">{icons[index]}</span>
+              <span className="category-icon">
+                {icons[index]}
+              </span>
+
               <span>{category}</span>
 
               {votedCategories.includes(index) && (
@@ -128,7 +213,10 @@ function Categories() {
 
         <div className="contestants-heading">
           <div>
-            <span className="categories-eyebrow">NOMINEES</span>
+            <span className="categories-eyebrow">
+              NOMINEES
+            </span>
+
             <h2>
               {icons[selectedCategory]} {categories[selectedCategory]}
             </h2>
@@ -139,13 +227,21 @@ function Categories() {
           </span>
         </div>
 
-        {finished && (
+        {finished ? (
           <div className="vote-notice">
-            انتهى التصويت، شكرًا لمشاركتك.
+            🔒 انتهى التصويت رسميًا!
+            <br />
+            شكرًا لجميع المشاركين في جوائز 4FUN 🏆
           </div>
-        )}
+        ) : alreadyVoted ? (
+          <div className="vote-notice">
+            🔒 سبق لك التصويت في هذه الفئة!
+            <br />
+            لا يمكنك التصويت أكثر من مرة في الفئة نفسها.
+          </div>
+        ) : null}
 
-        {message && (
+        {message && !alreadyVoted && !finished && (
           <div className="vote-notice">
             {message}
           </div>
@@ -164,68 +260,71 @@ function Categories() {
           </div>
         ) : (
           <div className="contestants-grid">
-            {filteredContestants.map((person) => {
-              const alreadyVoted =
-                votedCategories.includes(selectedCategory);
+            {filteredContestants.map((person) => (
+              <article
+                className={`contestant-card ${
+                  alreadyVoted ? "contestant-voted" : ""
+                }`}
+                key={person.id}
+              >
+                <div className="contestant-photo-wrap">
+                  {person.image ? (
+                    <img
+                      src={person.image}
+                      alt={person.name}
+                      className="contestant-image"
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
 
-              return (
-                <article
-                  className={`contestant-card ${
-                    alreadyVoted ? "contestant-voted" : ""
-                  }`}
-                  key={person.id}
-                >
-                  <div className="contestant-photo-wrap">
-                    {person.image ? (
-                      <img
-                        src={person.image}
-                        alt={person.name}
-                        className="contestant-image"
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                          e.currentTarget.nextElementSibling.style.display = "flex";
-                        }}
-                      />
-                    ) : null}
-
-                    <div
-                      className="contestant-placeholder"
-                      style={{
-                        display: person.image ? "none" : "flex"
+                        if (e.currentTarget.nextElementSibling) {
+                          e.currentTarget.nextElementSibling.style.display =
+                            "flex";
+                        }
                       }}
-                    >
-                      👤
-                    </div>
+                    />
+                  ) : null}
 
-                    <span className="nominee-crown">✦</span>
+                  <div
+                    className="contestant-placeholder"
+                    style={{
+                      display: person.image ? "none" : "flex",
+                    }}
+                  >
+                    👤
                   </div>
 
-                  <div className="contestant-info">
-                    <span className="contestant-label">
-                      4FUN NOMINEE
-                    </span>
+                  <span className="nominee-crown">✦</span>
+                </div>
 
-                    <h3>{person.name}</h3>
+                <div className="contestant-info">
+                  <span className="contestant-label">
+                    4FUN NOMINEE
+                  </span>
 
-                    <button
-                      className={`vote-button ${
-                        alreadyVoted ? "voted-button" : ""
-                      }`}
-                      disabled={alreadyVoted || finished || voting}
-                      onClick={() => handleVote(person.id)}
-                    >
-                      {alreadyVoted
-                        ? "✓ تم التصويت"
-                        : voting
-                        ? "جاري التصويت..."
-                        : "صوّت الآن"}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+                  <h3>{person.name}</h3>
+
+                  <button
+                    className={`vote-button ${
+                      alreadyVoted || finished ? "voted-button" : ""
+                    }`}
+                    disabled={
+                      alreadyVoted || finished || voting
+                    }
+                    onClick={() => handleVote(person.id)}
+                  >
+                    {finished
+                      ? "🔒 انتهى التصويت"
+                      : alreadyVoted
+                      ? "🔒 سبق التصويت"
+                      : voting
+                      ? "جاري التصويت..."
+                      : "صوّت الآن"}
+                  </button>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>
